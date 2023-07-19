@@ -11,8 +11,12 @@ pnpm install ignoreglob
 ```ts
 import {
   globify,
+  globifyFile,
 } from "ignoreglob";
 
-const config = resolveTSConfigSync(path);
+const glob = globify("node_modules");
+
+
+const globFile = globifyFile(".gitignore");
 
 ```
