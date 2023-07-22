@@ -4,6 +4,7 @@ import {
   statfs
 } from "node:fs/promises";
 
+
 export interface StatResult {
   isFile: boolean
   isDirectory: boolean
@@ -15,7 +16,7 @@ export interface FSAdapter {
 }
 
 
-const defaultFSAdapter: FSAdapter = {
+export const defaultFSAdapter: FSAdapter = {
   read: async (path: string) => {
     return readFile(path, "utf8");
   },
@@ -30,47 +31,112 @@ const defaultFSAdapter: FSAdapter = {
   }
 };
 
+const DEFAULT_OPTIONS: GlobifyOptions = {
+  fs: defaultFSAdapter,
+  absolute: false,
+  cwd: process.cwd()
+};
+
+export interface GlobifyOptions {
+  /**
+   * The fs adapter to use
+   * @default Adapter using node:fs/promises
+   */
+  fs: FSAdapter
+
+  /**
+   * Whether to make the glob absolute
+   */
+  absolute?: boolean
+
+  /**
+   * Current working directory
+   * @default process.cwd()
+   */
+  cwd?: string
+}
+
 // SPEC https://git-scm.com/docs/gitignore#_pattern_format
 
 /**
  * Globify a .gitignore string
  * @param {string[]} gitignore The contents of a .gitignore file
- * @param {FSAdapter} fs The file system adapter to use
- * @returns {Promise<string>} The globified contents of the .gitignore file
+ * @param {GlobifyOptions} options The options to use
+ * @returns {string} The globified contents of the .gitignore file
  */
-export async function globify(gitignore: string, fs: FSAdapter = defaultFSAdapter): Promise<string> {
-  const result = await globifyRaw(gitignore, fs);
+export async function globify(gitignore: string, options: GlobifyOptions = DEFAULT_OPTIONS): Promise<string> {
+  if (!options) options = DEFAULT_OPTIONS;
+
+  const result = await globifyRaw(gitignore, options);
   return `{${result.join(",")}}`;
 }
 
 
 /**
  * Globify a .gitignore string
- * @param {string} gitignore gitignore file contents
- * @param {FSAdapter} fs The file system adapter to use
+ * @param {string[]} gitignore The contents of a .gitignore file
+ * @param {GlobifyOptions} options The options to use
  * @returns {Promise<string[]>} A list of globified paths
  */
-async function globifyRaw(gitignore: string, fs: FSAdapter = defaultFSAdapter): Promise<string[]> {
+export async function globifyRaw(gitignore: string, options: GlobifyOptions = DEFAULT_OPTIONS): Promise<string[]> {
+  if (!options) options = DEFAULT_OPTIONS;
+
   const lines = gitignore.split(/\r?\n/)
     .filter(line => line && !line.startsWith("#"));
-  return [];
+  return await Promise.all(lines.map(async (line) => globifyPattern(line, options)));
 }
 
 globify.raw = globifyRaw;
 
 /**
- * Globify a .gitignore file
- * @param {string[]} gitignorePath The path to a .gitignore file
- * @param {FSAdapter} fs The file system adapter to use
- * @returns {Promise<string>} The globified contents of the .gitignore file
+ * Globify a single pattern
+ * @param {string} pattern The pattern to globify
+ * @param {GlobifyOptions} options The options to use
+ * @returns {Promise<string>} The globified pattern
  */
-export async function globifyFile(gitignorePath: string, fs: FSAdapter = defaultFSAdapter): Promise<string> {
-  const contents = await fs.read(gitignorePath);
-  return globify(contents, fs);
+export async function globifyPattern(pattern: string, options: GlobifyOptions = DEFAULT_OPTIONS): Promise<string> {
+  if (!options) options = DEFAULT_OPTIONS;
+
+  if (pattern === "") {
+    return "";
+  }
+
+  // negated
+  if (pattern[0] === "!") {
+    return pattern;
+  }
+
+  if (pattern.at(-1) === "/") {
+    return `${pattern}**`;
+  }
+
+  if (pattern[0] === "/") {
+    return pattern.slice(1);
+  }
+
+  // TODO: Implement rest
+
+  return "";
 }
 
-globifyRaw(`
-# AAAA
-\# AKAKAK
-node_modules
-`);
+/**
+ * Check if a pattern is negated
+ * @param {string} pattern The pattern to check
+ * @returns {boolean} Whether the pattern is negated
+ */
+export function isNegated(pattern: string): boolean {
+  return pattern[0] === "!";
+}
+
+
+/**
+ * Globify a .gitignore file
+ * @param {string[]} gitignorePath The path to the .gitignore file
+ * @param {GlobifyOptions} options The options to use
+ * @returns {Promise<string>} The globified contents of the .gitignore file
+ */
+export async function globifyFile(gitignorePath: string, options: GlobifyOptions = DEFAULT_OPTIONS): Promise<string> {
+  if (!options) options = DEFAULT_OPTIONS;
+  const contents = await options?.fs.read(gitignorePath);
+  return globify(contents, options);
+}
