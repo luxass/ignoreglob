@@ -1,20 +1,35 @@
+import {
+  readFile
+} from "node:fs/promises";
 import type { FSAdapter } from "./types";
 
+const defaultFSAdapter: FSAdapter = {
+  read: async (path: string) => {
+    return readFile(path, "utf8");
+  }
+};
+
+// SPEC https://git-scm.com/docs/gitignore#_pattern_format
+
 /**
- * Globify a .gitignore file
+ * Globify a .gitignore string
  * @param {string[]} gitignore The contents of a .gitignore file
+ * @param {FSAdapter} fs The file system adapter to use
  * @returns {Promise<string>} The globified contents of the .gitignore file
  */
-export async function globify(gitignore: string): Promise<string> {
-  const result = globifyRaw(gitignore);
+export async function globify(gitignore: string, fs: FSAdapter): Promise<string> {
+  const result = await globifyRaw(gitignore, fs);
   return `{${result.join(",")}}`;
 }
 
+
 /**
- *
- * @param gitignore
+ * Globify a .gitignore string
+ * @param {string} gitignore gitignore file contents
+ * @param {FSAdapter} fs The file system adapter to use
+ * @returns {Promise<string[]>} A list of globified paths
  */
-function globifyRaw(gitignore: string): string[] {
+async function globifyRaw(gitignore: string, fs: FSAdapter): Promise<string[]> {
   return [];
 }
 globify.raw = globifyRaw;
@@ -27,6 +42,6 @@ globify.raw = globifyRaw;
  */
 export async function globifyFile(gitignorePath: string, fs: FSAdapter): Promise<string> {
   const contents = await fs.read(gitignorePath);
-  return globify(contents);
+  return globify(contents, fs);
 }
 
