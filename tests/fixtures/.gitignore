@@ -1,0 +1,5 @@
+out
+# A comment
+relative-dir
+/public
+/.env
