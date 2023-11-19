@@ -1,11 +1,11 @@
 {
   "name": "ignoreglob",
   "type": "module",
-  "version": "0.1.0",
-  "packageManager": "pnpm@8.6.12",
+  "version": "1.0.0",
+  "packageManager": "pnpm@8.10.5",
   "description": "Globify your .gitignore",
   "author": {
-    "name": "Lucas Norgaard",
+    "name": "Lucas Nørgård",
     "email": "lucasnrgaard@gmail.com",
     "url": "https://luxass.dev"
   },
@@ -26,9 +26,14 @@
   ],
   "exports": {
     ".": {
-      "types": "./dist/index.d.ts",
-      "require": "./dist/index.cjs",
-      "import": "./dist/index.mjs"
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.mjs"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
     },
     "./package.json": "./package.json"
   },
@@ -39,21 +44,20 @@
     "dist"
   ],
   "engines": {
-    "node": ">=16"
+    "node": ">=20"
   },
   "scripts": {
-    "build": "unbuild",
-    "dev": "vitest",
+    "build": "tsup",
+    "dev": "tsup --watch",
     "test": "vitest --run",
-    "lint": "eslint .",
-    "lint:fix": "eslint . --fix"
+    "lint": "eslint ."
   },
   "devDependencies": {
-    "@luxass/eslint-config": "^3.2.2",
-    "@types/node": "^18.16.19",
-    "eslint": "^8.45.0",
-    "typescript": "^5.1.6",
-    "unbuild": "^2.0.0",
-    "vitest": "^0.34.0"
+    "@luxass/eslint-config": "^4.0.0-beta.4",
+    "@types/node": "^20.9.2",
+    "eslint": "^8.54.0",
+    "tsup": "^8.0.0",
+    "typescript": "^5.2.2",
+    "vitest": "^0.34.6"
   }
 }

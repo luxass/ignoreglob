@@ -16,7 +16,5 @@ import {
 
 const glob = globify("node_modules");
 
-
 const globFile = globifyFile(".gitignore");
-
 ```

@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, it } from "vitest";
 import { isNegated } from "../src";
 
 describe("globify", () => {
@@ -24,11 +24,11 @@ describe("isNegated", () => {
     ["!foo/**", true],
     ["foo/**", false],
     ["!foo/**/bar", true],
-    ["foo/**/bar", false]
+    ["foo/**/bar", false],
   ];
 
   for (const [pattern, expected] of tests) {
-    test(`${pattern} should be ${expected}`, () => {
+    it(`${pattern} should be ${expected}`, () => {
       expect(isNegated(pattern)).toBe(expected);
     });
   }
