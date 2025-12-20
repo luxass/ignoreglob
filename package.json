@@ -53,11 +53,11 @@
     "lint": "eslint ."
   },
   "devDependencies": {
-    "@luxass/eslint-config": "^4.0.0-beta.4",
-    "@types/node": "^20.9.2",
+    "@luxass/eslint-config": "4.0.0-beta.4",
+    "@types/node": "20.9.2",
     "eslint": "^8.54.0",
     "tsup": "^8.0.0",
-    "typescript": "^5.2.2",
+    "typescript": "5.2.2",
     "vitest": "^0.34.6"
   }
 }
