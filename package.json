@@ -1,7 +1,7 @@
 {
   "name": "ignoreglob",
   "version": "1.0.0",
-  "description": "Globify your .gitignore",
+  "description": "Convert between Gitignore rules and glob patterns",
   "keywords": [
     "gitignore",
     "glob",
@@ -38,6 +38,16 @@
       "require": {
         "types": "./dist/index.d.cts",
         "default": "./dist/index.cjs"
+      }
+    },
+    "./fs": {
+      "import": {
+        "types": "./dist/fs.d.mts",
+        "default": "./dist/fs.mjs"
+      },
+      "require": {
+        "types": "./dist/fs.d.cts",
+        "default": "./dist/fs.cjs"
       }
     },
     "./package.json": "./package.json"
