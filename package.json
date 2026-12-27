@@ -47,7 +47,6 @@
     "dev": "tsdown --watch",
     "test": "vitest --run",
     "test:watch": "vitest",
-    "test:exports": "node tests/exports.mjs",
     "lint": "oxlint",
     "lint:fix": "oxlint --fix",
     "fmt": "oxfmt",
