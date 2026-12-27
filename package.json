@@ -1,33 +1,38 @@
 {
   "name": "ignoreglob",
-  "type": "module",
   "version": "1.0.0",
-  "packageManager": "pnpm@8.10.5",
   "description": "Globify your .gitignore",
+  "keywords": [
+    "gitignore",
+    "glob",
+    "globby",
+    "globify"
+  ],
+  "homepage": "https://github.com/luxass/ignoreglob",
+  "bugs": {
+    "url": "https://github.com/luxass/ignoreglob/issues"
+  },
+  "license": "MIT",
   "author": {
     "name": "Lucas Nørgård",
     "email": "lucasnrgaard@gmail.com",
     "url": "https://luxass.dev"
   },
-  "license": "MIT",
-  "homepage": "https://github.com/luxass/ignoreglob",
   "repository": {
     "type": "git",
     "url": "https://github.com/luxass/ignoreglob"
   },
-  "bugs": {
-    "url": "https://github.com/luxass/ignoreglob/issues"
-  },
-  "keywords": [
-    "globify",
-    "globby",
-    "gitignore",
-    "glob"
+  "files": [
+    "dist"
   ],
+  "type": "module",
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.mjs",
+  "types": "./dist/index.d.mts",
   "exports": {
     ".": {
       "import": {
-        "types": "./dist/index.d.ts",
+        "types": "./dist/index.d.mts",
         "default": "./dist/index.mjs"
       },
       "require": {
@@ -37,27 +42,29 @@
     },
     "./package.json": "./package.json"
   },
-  "main": "./dist/index.cjs",
-  "module": "./dist/index.mjs",
-  "types": "./dist/index.d.ts",
-  "files": [
-    "dist"
-  ],
+  "scripts": {
+    "build": "tsdown",
+    "dev": "tsdown --watch",
+    "test": "vitest --run",
+    "test:watch": "vitest",
+    "test:exports": "node tests/exports.mjs",
+    "lint": "oxlint",
+    "lint:fix": "oxlint --fix",
+    "fmt": "oxfmt",
+    "fmt:check": "oxfmt --check",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:types",
+    "oxfmt": "catalog:dev",
+    "oxlint": "catalog:dev",
+    "oxlint-tsgolint": "catalog:dev",
+    "tsdown": "catalog:dev",
+    "typescript": "catalog:dev",
+    "vitest": "catalog:testing"
+  },
   "engines": {
     "node": ">=20"
   },
-  "scripts": {
-    "build": "tsup",
-    "dev": "tsup --watch",
-    "test": "vitest --run",
-    "lint": "eslint ."
-  },
-  "devDependencies": {
-    "@luxass/eslint-config": "^4.0.0-beta.4",
-    "@types/node": "^20.9.2",
-    "eslint": "^8.54.0",
-    "tsup": "^8.0.0",
-    "typescript": "^5.2.2",
-    "vitest": "^0.34.6"
-  }
+  "packageManager": "pnpm@12.30.1"
 }

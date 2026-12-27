@@ -1,27 +1,20 @@
-import {
-  readFile,
-  stat,
-  // statfs,
-} from "node:fs/promises";
+import { readFile, stat } from "node:fs/promises";
 import { cwd } from "node:process";
 
 export interface StatResult {
-  isFile: boolean
-  isDirectory: boolean
+  isFile: boolean;
+  isDirectory: boolean;
 }
 
 export interface FSAdapter {
-  read: (path: string) => Promise<string>
-  stat: (path: string) => Promise<StatResult>
+  read: (path: string) => Promise<string>;
+  stat: (path: string) => Promise<StatResult>;
 }
 
 export const defaultFSAdapter: FSAdapter = {
-  read: async (path: string) => {
-    return readFile(path, "utf8");
-  },
+  read: (path: string) => readFile(path, "utf8"),
   stat: async (path: string) => {
     const result = await stat(path);
-    // const result2 = await statfs(path);
 
     return {
       isFile: result.isFile(),
@@ -41,47 +34,48 @@ export interface GlobifyOptions {
    * The fs adapter to use
    * @default Adapter using node:fs/promises
    */
-  fs: FSAdapter
+  fs: FSAdapter;
 
   /**
-   * Whether to make the glob absolute
+   * Reserved. Conversion does not yet support absolute paths.
    */
-  absolute?: boolean
+  absolute?: boolean;
 
   /**
-   * Current working directory
+   * Reserved. Conversion does not yet resolve relative paths.
    * @default process.cwd()
    */
-  cwd?: string
+  cwd?: string;
 }
 
 // SPEC https://git-scm.com/docs/gitignore#_pattern_format
 
 /**
  * Globify a .gitignore string
- * @param {string[]} gitignore The contents of a .gitignore file
+ * @param {string} gitignore The contents of a .gitignore file
  * @param {GlobifyOptions} options The options to use
- * @returns {string} The globified contents of the .gitignore file
+ * @returns {Promise<string>} The globified contents of the .gitignore file
  */
-export async function globify(gitignore: string, options: GlobifyOptions = DEFAULT_OPTIONS): Promise<string> {
-  if (!options) options = DEFAULT_OPTIONS;
-
+export async function globify(
+  gitignore: string,
+  options: GlobifyOptions = DEFAULT_OPTIONS,
+): Promise<string> {
   const result = await globifyRaw(gitignore, options);
   return `{${result.join(",")}}`;
 }
 
 /**
  * Globify a .gitignore string
- * @param {string[]} gitignore The contents of a .gitignore file
+ * @param {string} gitignore The contents of a .gitignore file
  * @param {GlobifyOptions} options The options to use
  * @returns {Promise<string[]>} A list of globified paths
  */
-export async function globifyRaw(gitignore: string, options: GlobifyOptions = DEFAULT_OPTIONS): Promise<string[]> {
-  if (!options) options = DEFAULT_OPTIONS;
-
-  const lines = gitignore.split(/\r?\n/)
-    .filter((line) => line && !line.startsWith("#"));
-  return await Promise.all(lines.map(async (line) => globifyPattern(line, options)));
+export function globifyRaw(
+  gitignore: string,
+  options: GlobifyOptions = DEFAULT_OPTIONS,
+): Promise<string[]> {
+  const lines = gitignore.split(/\r?\n/u).filter((line) => line !== "" && !line.startsWith("#"));
+  return Promise.all(lines.map((line) => globifyPattern(line, options)));
 }
 
 globify.raw = globifyRaw;
@@ -89,32 +83,27 @@ globify.raw = globifyRaw;
 /**
  * Globify a single pattern
  * @param {string} pattern The pattern to globify
- * @param {GlobifyOptions} options The options to use
+ * @param {GlobifyOptions} _options Reserved for path resolution
  * @returns {Promise<string>} The globified pattern
  */
-export async function globifyPattern(pattern: string, options: GlobifyOptions = DEFAULT_OPTIONS): Promise<string> {
-  if (!options) options = DEFAULT_OPTIONS;
-
-  if (pattern === "") {
-    return "";
-  }
-
-  // negated
-  if (pattern[0] === "!") {
-    return pattern;
+export function globifyPattern(
+  pattern: string,
+  _options: GlobifyOptions = DEFAULT_OPTIONS,
+): Promise<string> {
+  if (isNegated(pattern)) {
+    return Promise.resolve(pattern);
   }
 
   if (pattern.at(-1) === "/") {
-    return `${pattern}**`;
+    return Promise.resolve(`${pattern}**`);
   }
 
   if (pattern[0] === "/") {
-    return pattern.slice(1);
+    return Promise.resolve(pattern.slice(1));
   }
 
-  // TODO: Implement rest
-
-  return "";
+  // Bare names and unanchored wildcards are not supported yet.
+  return Promise.resolve("");
 }
 
 /**
@@ -128,12 +117,14 @@ export function isNegated(pattern: string): boolean {
 
 /**
  * Globify a .gitignore file
- * @param {string[]} gitignorePath The path to the .gitignore file
+ * @param {string} gitignorePath The path to the .gitignore file
  * @param {GlobifyOptions} options The options to use
  * @returns {Promise<string>} The globified contents of the .gitignore file
  */
-export async function globifyFile(gitignorePath: string, options: GlobifyOptions = DEFAULT_OPTIONS): Promise<string> {
-  if (!options) options = DEFAULT_OPTIONS;
-  const contents = await options?.fs.read(gitignorePath);
+export async function globifyFile(
+  gitignorePath: string,
+  options: GlobifyOptions = DEFAULT_OPTIONS,
+): Promise<string> {
+  const contents = await (options ?? DEFAULT_OPTIONS).fs.read(gitignorePath);
   return globify(contents, options);
 }

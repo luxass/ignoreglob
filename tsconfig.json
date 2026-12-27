@@ -1,17 +1,18 @@
 {
   "compilerOptions": {
     "target": "ESNext",
-    "lib": ["ESNext"],
+    "lib": ["ES2022", "ESNext.Disposable"],
+    "types": ["node"],
     "module": "ESNext",
     "moduleResolution": "Bundler",
-    "resolveJsonModule": true,
     "strict": true,
-    "noUnusedLocals": false,
-    "useUnknownInCatchVariables": false,
+    "allowJs": true,
     "declaration": true,
+    "noEmit": true,
     "esModuleInterop": true,
-    "forceConsistentCasingInFileNames": true,
-    "preserveSymlinks": true
+    "isolatedModules": true,
+    "skipLibCheck": true
   },
+  "include": ["src", "tests", "*.config.ts"],
   "exclude": ["node_modules", "dist"]
 }
