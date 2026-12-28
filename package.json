@@ -4,9 +4,7 @@
   "description": "Convert between Gitignore rules and glob patterns",
   "keywords": [
     "gitignore",
-    "glob",
-    "globby",
-    "globify"
+    "glob"
   ],
   "homepage": "https://github.com/luxass/ignoreglob",
   "bugs": {

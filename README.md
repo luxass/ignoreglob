@@ -29,7 +29,7 @@ For a virtual filesystem, pass the text from your own reader to `toGlob`.
 
 ## Conversion rules
 
-`toGlob(text)` accepts one rule or the contents of an ignore file. It skips blank lines and `#` comments. It handles LF, CRLF, a leading UTF-8 BOM, and unescaped trailing spaces.
+`toGlob(text)` accepts one [Git ignore pattern](https://git-scm.com/docs/gitignore#_pattern_format) or the contents of an ignore file. It skips blank lines and `#` comments. It handles LF, CRLF, a leading UTF-8 BOM, and unescaped trailing spaces.
 
 A name without a trailing slash can match either a file or a directory. The converter emits one pattern for the name and another for files below it. A trailing slash limits the rule to directories, so only the second pattern is necessary.
 
@@ -56,10 +56,6 @@ There is no single glob dialect. These converters use the following conventions:
 Both converters throw `SyntaxError` for unsupported syntax. This includes character classes, braces, extended globs, consecutive globstar segments, `.` or `..` segments, and escapes other than leading `\!` and `\#`. The glob input also rejects leading and trailing slashes.
 
 **Conversion is not Git's matching algorithm.** A matcher that applies every exclusion before every exception can give different results. A matcher that only checks file paths cannot tell whether Git stopped at an excluded parent. For exact path filtering, use [ignore](https://github.com/kaelzhang/node-ignore) or Git itself.
-
-## Migration from the prototype
-
-Replace `globify`, `globify.raw`, `globifyRaw`, and `globifyPattern` with `toGlob`. The return value is an array, not a promise or a brace expression. Replace `globifyFile` with `toGlobFile` from `@luxass/ignoreglob/fs`. There is no filesystem adapter, `cwd`, `absolute` option, or `isNegated` helper.
 
 ## Development
 
