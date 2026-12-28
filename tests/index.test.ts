@@ -1,20 +1,41 @@
 import { describe, expect, it } from "vitest";
-import { isNegated } from "../src";
 
-describe("globify", () => {
+import {
+  defaultFSAdapter,
+  globify,
+  globifyFile,
+  globifyPattern,
+  globifyRaw,
+  isNegated,
+} from "../src";
 
+it("globify joins converted patterns inside braces", async () => {
+  expect(await globify("/public\nout/")).toBe("{public,out/**}");
 });
 
-describe("globifyRaw", () => {
-
+it("globifyRaw skips empty lines and comments and preserves rule order", async () => {
+  const rules = "# output\r\n\r\nout/\r\n!out/keep\r\n";
+  expect(await globifyRaw(rules)).toEqual(["out/**", "!out/keep"]);
+  expect(globify.raw).toBe(globifyRaw);
 });
 
-describe("globifyFile", () => {
-
+it("globifyFile reads the supplied path through the adapter", async () => {
+  const fs = {
+    ...defaultFSAdapter,
+    read(path: string) {
+      expect(path).toBe("nested/.gitignore");
+      return Promise.resolve("/public\n/.env");
+    },
+  };
+  expect(await globifyFile("nested/.gitignore", { fs })).toBe("{public,.env}");
 });
 
-describe("globifyPattern", () => {
-
+it.each([
+  ["/public", "public"],
+  ["out/", "out/**"],
+  ["!keep", "!keep"],
+])("globifyPattern converts %s to %s", async (pattern, expected) => {
+  expect(await globifyPattern(pattern)).toBe(expected);
 });
 
 describe("isNegated", () => {
