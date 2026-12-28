@@ -1,5 +1,5 @@
 {
-  "name": "ignoreglob",
+  "name": "@luxass/ignoreglob",
   "version": "0.1.0",
   "description": "Convert between Gitignore rules and glob patterns",
   "keywords": [
@@ -51,6 +51,9 @@
       }
     },
     "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "access": "public"
   },
   "scripts": {
     "build": "tsdown",

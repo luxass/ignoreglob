@@ -1,9 +1,9 @@
-# ignoreglob
+# @luxass/ignoreglob
 
-Convert between `.gitignore` rules and relative glob patterns. `ignoreglob` returns patterns, not matching files. The converters are synchronous and never inspect the filesystem.
+Convert between `.gitignore` rules and relative glob patterns. `@luxass/ignoreglob` returns patterns, not matching files. The converters are synchronous and never inspect the filesystem.
 
 ```ts
-import { toGitignore, toGlob } from "ignoreglob";
+import { toGitignore, toGlob } from "@luxass/ignoreglob";
 
 const globs = toGlob("dist/\n*.log\n!keep.log");
 // ["**/dist/**", "**/*.log", "**/*.log/**", "!**/keep.log", "!**/keep.log/**"]
@@ -18,7 +18,7 @@ toGitignore("**/node_modules/**");
 ## Read an ignore file
 
 ```ts
-import { toGlobFile } from "ignoreglob/fs";
+import { toGlobFile } from "@luxass/ignoreglob/fs";
 
 const globs = await toGlobFile("packages/api/.gitignore");
 ```
@@ -59,7 +59,7 @@ Both converters throw `SyntaxError` for unsupported syntax. This includes charac
 
 ## Migration from the prototype
 
-Replace `globify`, `globify.raw`, `globifyRaw`, and `globifyPattern` with `toGlob`. The return value is an array, not a promise or a brace expression. Replace `globifyFile` with `toGlobFile` from `ignoreglob/fs`. There is no filesystem adapter, `cwd`, `absolute` option, or `isNegated` helper.
+Replace `globify`, `globify.raw`, `globifyRaw`, and `globifyPattern` with `toGlob`. The return value is an array, not a promise or a brace expression. Replace `globifyFile` with `toGlobFile` from `@luxass/ignoreglob/fs`. There is no filesystem adapter, `cwd`, `absolute` option, or `isNegated` helper.
 
 ## Development
 
