@@ -70,7 +70,8 @@
     "oxlint-tsgolint": "catalog:dev",
     "tsdown": "catalog:dev",
     "typescript": "catalog:dev",
-    "vitest": "catalog:testing"
+    "vitest": "catalog:testing",
+    "vitest-testdirs": "catalog:testing"
   },
   "engines": {
     "node": ">=20"

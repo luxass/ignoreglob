@@ -1,15 +1,14 @@
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
 import { join, posix } from "node:path";
 
 import { expect, it } from "vitest";
+import { testdir } from "vitest-testdirs";
 
 import { toGitignore, toGlob } from "../src";
 
 // Compare file paths, not directory entries. None of the candidate paths
 // need to exist for Git to determine whether they would be ignored.
-it("agrees with git check-ignore for file and directory rules in both directions", () => {
+it("agrees with git check-ignore for file and directory rules in both directions", async () => {
   const paths = [
     "tmp/keep",
     "tmp/drop",
@@ -43,7 +42,7 @@ it("agrees with git check-ignore for file and directory rules in both directions
     return ignored;
   });
 
-  checkGitRules(paths, rules, matches);
+  await checkGitRules(paths, rules, matches);
 });
 
 it.each([
@@ -83,28 +82,24 @@ it.each([
     paths: ["src/.env1", "src/a/b/.env2", "src/.env12", "nested/src/.env1", "x/.cache/log"],
     ignored: ["src/.env1", "src/a/b/.env2", "x/.cache/log"],
   },
-])("preserves Git behavior: $name", ({ rules, paths, ignored }) => {
-  checkGitRules(paths, rules, ignored);
+])("preserves Git behavior: $name", async ({ rules, paths, ignored }) => {
+  await checkGitRules(paths, rules, ignored);
 });
 
-function checkGitRules(paths: string[], rules: string, expected: string[]): void {
-  const cwd = mkdtempSync(join(tmpdir(), "ignoreglob-"));
-  try {
+async function checkGitRules(paths: string[], rules: string, expected: string[]): Promise<void> {
+  const root = await testdir({
+    original: { ".gitignore": rules },
+    converted: { ".gitignore": toGitignore(toGlob(rules)).join("\n") },
+  });
+
+  for (const fixture of ["original", "converted"]) {
+    const cwd = join(root, fixture);
     execFileSync("git", ["init", "--quiet"], { cwd });
-    for (const contents of [rules, toGitignore(toGlob(rules)).join("\n")]) {
-      writeFileSync(join(cwd, ".gitignore"), contents);
-      const ignored = execFileSync(
-        "git",
-        ["-c", "core.excludesFile=", "check-ignore", "--no-index", "--stdin", "-z"],
-        {
-          cwd,
-          encoding: "utf8",
-          input: paths.join("\0"),
-        },
-      );
-      expect(ignored.split("\0").filter(Boolean), contents).toEqual(expected);
-    }
-  } finally {
-    rmSync(cwd, { recursive: true, force: true });
+    const ignored = execFileSync(
+      "git",
+      ["-c", "core.excludesFile=", "check-ignore", "--no-index", "--stdin", "-z"],
+      { cwd, encoding: "utf8", input: paths.join("\0") },
+    );
+    expect(ignored.split("\0").filter(Boolean), fixture).toEqual(expected);
   }
 }
