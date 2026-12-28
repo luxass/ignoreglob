@@ -10,7 +10,6 @@ import { toGitignore, toGlob } from "../src";
 // Compare file paths, not directory entries. None of the candidate paths
 // need to exist for Git to determine whether they would be ignored.
 it("agrees with git check-ignore for file and directory rules in both directions", () => {
-  const cwd = mkdtempSync(join(tmpdir(), "ignoreglob-"));
   const paths = [
     "tmp/keep",
     "tmp/drop",
@@ -44,9 +43,55 @@ it("agrees with git check-ignore for file and directory rules in both directions
     return ignored;
   });
 
+  checkGitRules(paths, rules, matches);
+});
+
+it.each([
+  {
+    name: "root files and nested directories with the same name",
+    rules: "/dist\ndist/",
+    paths: ["dist", "dist/a", "nested/dist", "nested/dist/a", "dist.txt"],
+    ignored: ["dist", "dist/a", "nested/dist/a"],
+  },
+  {
+    name: "a later exclusion overriding an exception",
+    rules: "*.log\n!keep.log\n/private/keep.log",
+    paths: ["keep.log", "private/keep.log", "other/keep.log", "other/app.log", "app.txt"],
+    ignored: ["private/keep.log", "other/app.log"],
+  },
+  {
+    name: "an exception below an excluded parent cannot restore the file",
+    rules: "build/\n!build/keep",
+    paths: ["build/keep", "build/drop", "src/build/keep", "build.txt"],
+    ignored: ["build/keep", "build/drop", "src/build/keep"],
+  },
+  {
+    name: "excluding contents allows a direct child to be restored",
+    rules: "build/**\n!build/keep",
+    paths: ["build/keep", "build/drop", "src/build/keep", "build/nested/drop"],
+    ignored: ["build/drop", "build/nested/drop"],
+  },
+  {
+    name: "literal markers, spaces and non-ASCII names",
+    rules: "\\#draft\n\\!keep\nmy files/\nrésumé.txt",
+    paths: ["#draft", "x/!keep", "my files/x", "docs/résumé.txt", "draft", "keep"],
+    ignored: ["#draft", "x/!keep", "my files/x", "docs/résumé.txt"],
+  },
+  {
+    name: "dotfiles and globstars spanning zero or more directories",
+    rules: "src/**/.env?\n.cache/",
+    paths: ["src/.env1", "src/a/b/.env2", "src/.env12", "nested/src/.env1", "x/.cache/log"],
+    ignored: ["src/.env1", "src/a/b/.env2", "x/.cache/log"],
+  },
+])("preserves Git behavior: $name", ({ rules, paths, ignored }) => {
+  checkGitRules(paths, rules, ignored);
+});
+
+function checkGitRules(paths: string[], rules: string, expected: string[]): void {
+  const cwd = mkdtempSync(join(tmpdir(), "ignoreglob-"));
   try {
     execFileSync("git", ["init", "--quiet"], { cwd });
-    for (const contents of [rules, toGitignore(globs).join("\n")]) {
+    for (const contents of [rules, toGitignore(toGlob(rules)).join("\n")]) {
       writeFileSync(join(cwd, ".gitignore"), contents);
       const ignored = execFileSync(
         "git",
@@ -57,9 +102,9 @@ it("agrees with git check-ignore for file and directory rules in both directions
           input: paths.join("\0"),
         },
       );
-      expect(ignored.split("\0").filter(Boolean)).toEqual(matches);
+      expect(ignored.split("\0").filter(Boolean), contents).toEqual(expected);
     }
   } finally {
     rmSync(cwd, { recursive: true, force: true });
   }
-});
+}

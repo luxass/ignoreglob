@@ -17,6 +17,18 @@ describe("toGlob", () => {
     ["\\#notes", ["**/#notes", "**/#notes/**"]],
     ["\\!keep", ["**/!keep", "**/!keep/**"]],
     ["/!literal", ["\\!literal", "\\!literal/**"]],
+    ["/.env", [".env", ".env/**"]],
+    [".cache/", ["**/.cache/**"]],
+    ["/packages/*/dist/", ["packages/*/dist/**"]],
+    ["**/logs/", ["**/logs/**"]],
+    ["!src/**/keep?.ts", ["!src/**/keep?.ts", "!src/**/keep?.ts/**"]],
+    ["!/build/", ["!build/**"]],
+    ["!build/**", ["!build/**/*"]],
+    ["/#local", ["\\#local", "\\#local/**"]],
+    ["!\\!important", ["!**/!important", "!**/!important/**"]],
+    ["résumé/日本語.txt", ["résumé/日本語.txt", "résumé/日本語.txt/**"]],
+    [" #name", ["**/ #name", "**/ #name/**"]],
+    ["file#1", ["**/file#1", "**/file#1/**"]],
     ["with spaces  ", ["**/with spaces", "**/with spaces/**"]],
   ] as const)("converts %s", (rule, expected) => {
     expect(toGlob(rule)).toEqual(expected);
@@ -32,6 +44,22 @@ describe("toGlob", () => {
     ]);
   });
 
+  it("skips comments before validating pattern syntax", () => {
+    expect(toGlob("\uFEFF# [metadata]\r\n# {a,b}\n   \n")).toEqual([]);
+  });
+
+  it("does not remove repeated exclusions after an exception", () => {
+    expect(toGlob("cache/\n!cache/\ncache/")).toEqual([
+      "**/cache/**",
+      "!**/cache/**",
+      "**/cache/**",
+    ]);
+  });
+
+  it.each(["/", "!", "**/", "dir/**/", "name\\ "])("rejects invalid rule %j", (rule) => {
+    expect(() => toGlob(rule)).toThrow(SyntaxError);
+  });
+
   it("returns no patterns for an empty file", () => {
     expect(toGlob("")).toEqual([]);
   });
@@ -44,6 +72,14 @@ describe("toGitignore", () => {
     ["dist/**", "/dist/"],
     ["dist/**/*", "/dist/**"],
     ["**/dist/**", "dist/"],
+    [".env", "/.env"],
+    ["**/.cache/**", ".cache/"],
+    ["!build/**", "!/build/"],
+    ["!build/**/*", "!/build/**"],
+    ["!**/!literal", "!\\!literal"],
+    ["\\!literal", "/!literal"],
+    ["\\#literal", "/#literal"],
+    ["**/src/index.ts", "/**/src/index.ts"],
     ["!**/keep.log", "!keep.log"],
     ["src/**/out?", "/src/**/out?"],
     ["**/#file", "\\#file"],
@@ -51,6 +87,19 @@ describe("toGitignore", () => {
     ["**", "**"],
   ])("converts %s", (glob, expected) => {
     expect(toGitignore(glob)).toEqual([expected]);
+  });
+
+  it("accepts an empty list", () => {
+    expect(toGitignore([])).toEqual([]);
+  });
+
+  it("folds negative pairs without changing the caller's array", () => {
+    const globs = Object.freeze(["**/*.log", "!**/keep.log", "!**/keep.log/**"]);
+    expect(toGitignore(globs)).toEqual(["*.log", "!keep.log"]);
+  });
+
+  it("does not fold a subtree across an intervening exception", () => {
+    expect(toGitignore(["out", "!out/keep", "out/**"])).toEqual(["/out", "!/out/keep", "/out/"]);
   });
 
   it("only combines adjacent pairs with the same sign", () => {
@@ -80,7 +129,20 @@ it.each(["a//b", "a/../b", "./a", "a**b", "**/**", "a\\b", "[ab]", "*.{ts,js}", 
   },
 );
 
+it.each(["a\0b", "a\rb", "a/./b", "a/..", "src/**/**/file", "foo\\*", "!(a|b)"])(
+  "rejects an unsupported pattern inside a list instead of returning partial output: %j",
+  (pattern) => {
+    expect(() => toGlob("valid\n" + pattern + "\nother")).toThrow(SyntaxError);
+    expect(() => toGitignore(["valid", pattern, "other"])).toThrow(SyntaxError);
+  },
+);
+
 describe("toGlobFile", () => {
+  it("accepts a string path and keeps the patterns relative to the file", async () => {
+    expect(await toGlobFile("tests/fixtures/.gitignore")).toEqual(
+      toGlob("out\nrelative-dir\n/public\n/.env"),
+    );
+  });
   it("reads one file without looking up any paths in its rules", async () => {
     expect(await toGlobFile(new URL("./fixtures/.gitignore", import.meta.url))).toEqual([
       "**/out",
