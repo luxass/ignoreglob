@@ -1,130 +1,94 @@
-import { readFile, stat } from "node:fs/promises";
-import { cwd } from "node:process";
-
-export interface StatResult {
-  isFile: boolean;
-  isDirectory: boolean;
+function unsupported(pattern: string): never {
+  throw new SyntaxError(`Unsupported pattern: ${JSON.stringify(pattern)}`);
 }
 
-export interface FSAdapter {
-  read: (path: string) => Promise<string>;
-  stat: (path: string) => Promise<StatResult>;
-}
-
-export const defaultFSAdapter: FSAdapter = {
-  read: (path: string) => readFile(path, "utf8"),
-  stat: async (path: string) => {
-    const result = await stat(path);
-
-    return {
-      isFile: result.isFile(),
-      isDirectory: result.isDirectory(),
-    };
-  },
-};
-
-const DEFAULT_OPTIONS: GlobifyOptions = {
-  fs: defaultFSAdapter,
-  absolute: false,
-  cwd: cwd(),
-};
-
-export interface GlobifyOptions {
-  /**
-   * The fs adapter to use
-   * @default Adapter using node:fs/promises
-   */
-  fs: FSAdapter;
-
-  /**
-   * Reserved. Conversion does not yet support absolute paths.
-   */
-  absolute?: boolean;
-
-  /**
-   * Reserved. Conversion does not yet resolve relative paths.
-   * @default process.cwd()
-   */
-  cwd?: string;
-}
-
-// SPEC https://git-scm.com/docs/gitignore#_pattern_format
-
-/**
- * Globify a .gitignore string
- * @param {string} gitignore The contents of a .gitignore file
- * @param {GlobifyOptions} options The options to use
- * @returns {Promise<string>} The globified contents of the .gitignore file
- */
-export async function globify(
-  gitignore: string,
-  options: GlobifyOptions = DEFAULT_OPTIONS,
-): Promise<string> {
-  const result = await globifyRaw(gitignore, options);
-  return `{${result.join(",")}}`;
-}
-
-/**
- * Globify a .gitignore string
- * @param {string} gitignore The contents of a .gitignore file
- * @param {GlobifyOptions} options The options to use
- * @returns {Promise<string[]>} A list of globified paths
- */
-export function globifyRaw(
-  gitignore: string,
-  options: GlobifyOptions = DEFAULT_OPTIONS,
-): Promise<string[]> {
-  const lines = gitignore.split(/\r?\n/u).filter((line) => line !== "" && !line.startsWith("#"));
-  return Promise.all(lines.map((line) => globifyPattern(line, options)));
-}
-
-globify.raw = globifyRaw;
-
-/**
- * Globify a single pattern
- * @param {string} pattern The pattern to globify
- * @param {GlobifyOptions} _options Reserved for path resolution
- * @returns {Promise<string>} The globified pattern
- */
-export function globifyPattern(
-  pattern: string,
-  _options: GlobifyOptions = DEFAULT_OPTIONS,
-): Promise<string> {
-  if (isNegated(pattern)) {
-    return Promise.resolve(pattern);
+// Both formats use slash-separated paths. Only a whole segment can be a globstar.
+function validatePath(path: string): void {
+  if (/[\0\r\n\\[\]{}()]/u.test(path) || path.endsWith(" ")) {
+    unsupported(path);
   }
-
-  if (pattern.at(-1) === "/") {
-    return Promise.resolve(`${pattern}**`);
+  let previousGlobstar = false;
+  for (const segment of path.split("/")) {
+    if (
+      segment === "" ||
+      segment === "." ||
+      segment === ".." ||
+      (segment.includes("**") && (segment !== "**" || previousGlobstar))
+    ) {
+      unsupported(path);
+    }
+    previousGlobstar = segment === "**";
   }
-
-  if (pattern[0] === "/") {
-    return Promise.resolve(pattern.slice(1));
-  }
-
-  // Bare names and unanchored wildcards are not supported yet.
-  return Promise.resolve("");
 }
 
-/**
- * Check if a pattern is negated
- * @param {string} pattern The pattern to check
- * @returns {boolean} Whether the pattern is negated
- */
-export function isNegated(pattern: string): boolean {
-  return pattern.startsWith("!");
+function gitignoreRule(line: string): string[] {
+  if (line === "" || line.startsWith("#")) return [];
+  const prefix = line.startsWith("!") ? "!" : "";
+  const body = line.slice(prefix.length);
+  const directory = body.endsWith("/");
+  const pattern = directory ? body.slice(0, -1) : body;
+  const anchored = pattern.includes("/");
+  const path = pattern.replace(/^\//u, "").replace(/^\\([!#])/u, "$1");
+  validatePath(path);
+
+  // A basename can occur at any depth. A slash inside the rule anchors it
+  // to the ignore file's directory, even without a leading slash.
+  const relative = anchored || path === "**" ? path : `**/${path}`;
+  const glob = prefix + relative.replace(/^([!#])/u, "\\$1");
+  if (path === "**" || path.endsWith("/**")) {
+    if (directory) unsupported(line);
+    // Keep Git's "dir/**" distinct from "dir/": the former allows a
+    // later rule to re-include a direct child without unignoring dir.
+    return path === "**" ? [glob] : [`${glob}/*`];
+  }
+  // Match files inside a directory without assuming that it exists today.
+  return directory ? [`${glob}/**`] : [glob, `${glob}/**`];
 }
 
-/**
- * Globify a .gitignore file
- * @param {string} gitignorePath The path to the .gitignore file
- * @param {GlobifyOptions} options The options to use
- * @returns {Promise<string>} The globified contents of the .gitignore file
- */
-export async function globifyFile(
-  gitignorePath: string,
-  options: GlobifyOptions = DEFAULT_OPTIONS,
-): Promise<string> {
-  const contents = await (options ?? DEFAULT_OPTIONS).fs.read(gitignorePath);
-  return globify(contents, options);
+/** Convert one .gitignore file's text to ordered, relative file globs. */
+export function toGlob(contents: string): string[] {
+  return contents
+    .replace(/^\uFEFF/u, "")
+    .split(/\r?\n/u)
+    .flatMap((line) => {
+      let end = line.length;
+      while (line[end - 1] === " ") end--;
+      return gitignoreRule(line.slice(0, end));
+    });
+}
+
+function gitignorePath(path: string): string {
+  if (path === "**") return path;
+  if (path.startsWith("**/") && !path.slice(3).includes("/")) {
+    return path.slice(3).replace(/^([!#])/u, "\\$1");
+  }
+  return `/${path}`;
+}
+
+/** Convert relative exclusion globs to Git rules. A matched directory excludes its subtree. */
+export function toGitignore(globs: string | readonly string[]): string[] {
+  const patterns = typeof globs === "string" ? [globs] : globs;
+  const rules: string[] = [];
+  for (let index = 0; index < patterns.length; index++) {
+    const glob = patterns[index];
+    const prefix = glob.startsWith("!") ? "!" : "";
+    const body = glob.slice(prefix.length);
+    if (body.startsWith("!")) unsupported(glob);
+    const path = body.replace(/^\\([!#])/u, "$1");
+    validatePath(path);
+
+    // Fold only adjacent pairs with the same polarity. Moving a rule across
+    // an exception would change which rule takes precedence.
+    if (!path.endsWith("/**") && path !== "**" && patterns[index + 1] === `${glob}/**`) {
+      index++;
+      rules.push(prefix + gitignorePath(path));
+    } else if (path.endsWith("/**/*")) {
+      rules.push(prefix + gitignorePath(path.slice(0, -2)));
+    } else if (path.endsWith("/**")) {
+      rules.push(`${prefix}${gitignorePath(path.slice(0, -3))}/`);
+    } else {
+      rules.push(prefix + gitignorePath(path));
+    }
+  }
+  return rules;
 }
