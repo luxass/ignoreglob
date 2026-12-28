@@ -1,6 +1,6 @@
 {
   "name": "ignoreglob",
-  "version": "1.0.0",
+  "version": "0.1.0",
   "description": "Convert between Gitignore rules and glob patterns",
   "keywords": [
     "gitignore",
